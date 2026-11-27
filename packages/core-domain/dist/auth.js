@@ -1,0 +1,4 @@
+import n from"node:crypto";const m=16,l=64;function h(s){return new Promise((a,e)=>{const r=n.randomBytes(m).toString("hex");n.scrypt(s,r,l,(t,i)=>{if(t)return e(t);a(`${r}:${i.toString("hex")}`)})})}function _(s,a){return new Promise((e,r)=>{const[t,i]=a.split(":");if(!t||!i)return e(!1);n.scrypt(s,t,l,(o,c)=>{if(o)return r(o);const u=Buffer.from(i,"hex");if(u.length!==c.length)return e(!1);const f=n.timingSafeEqual(u,c);e(f)})})}async function w(s,a,e){const r=await s.query(`SELECT id, email, password_hash, full_name, role, is_active
+     FROM users
+     WHERE LOWER(email) = LOWER($1) AND is_active = true
+       AND (temporary_access_expires_at IS NULL OR temporary_access_expires_at > NOW())`,[a.trim()]);if(r.rowCount===0)return null;const t=r.rows[0];return await _(e,t.password_hash)?{id:t.id,email:t.email,fullName:t.full_name,role:t.role,isActive:t.is_active}:null}export{w as authenticateUser,h as hashPassword,_ as verifyPassword};

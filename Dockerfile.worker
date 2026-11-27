@@ -1,0 +1,11 @@
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 appuser
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages ./packages
+COPY apps/worker ./apps/worker
+RUN pnpm install --prod --frozen-lockfile --filter @mayoristas/worker... && chown -R appuser:nodejs /app
+USER appuser
+CMD ["node", "apps/worker/dist/worker.js"]

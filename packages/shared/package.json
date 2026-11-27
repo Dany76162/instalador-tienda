@@ -1,0 +1,10 @@
+{
+  "name": "@mayoristas/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "dependencies": {
+    "zod": "^3.23.8"
+  }
+}

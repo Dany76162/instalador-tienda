@@ -1,0 +1,11 @@
+{
+  "name": "@mayoristas/ai-provider",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@mayoristas/config": "workspace:*"
+  }
+}

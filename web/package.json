@@ -1,0 +1,32 @@
+{
+  "name": "gestion-mayoristas-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test --concurrency=1",
+    "test:concurrency": "pnpm --filter @mayoristas/core-domain test:concurrency",
+    "db:generate": "pnpm --filter @mayoristas/db generate",
+    "db:migrate": "pnpm --filter @mayoristas/db migrate",
+    "db:seed": "pnpm --filter @mayoristas/db seed",
+    "test:db:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "test:db:setup": "pnpm --filter @mayoristas/db test-db:setup:local",
+    "test:db:guard": "pnpm --filter @mayoristas/db test:guard:integration:local",
+    "test:db:down": "docker compose -f docker-compose.test.yml down -v",
+    "db:backup": "npx tsx scripts/backup-db.ts",
+    "db:restore": "npx tsx scripts/restore-db.ts",
+    "respaldo": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/respaldo.ts",
+    "restaurar": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/restaurar.ts",
+    "provision-client": "npx tsx scripts/provision-client.ts"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.0",
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2"
+  }
+}

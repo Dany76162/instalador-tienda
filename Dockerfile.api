@@ -1,0 +1,16 @@
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=4000
+RUN apk add --no-cache su-exec && corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 appuser
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages ./packages
+COPY apps/api ./apps/api
+RUN pnpm install --prod --frozen-lockfile --filter @mayoristas/api...
+COPY docker-entrypoint-api.sh ./docker-entrypoint.sh
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh && chown -R appuser:nodejs /app
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:4000/health || exit 1
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

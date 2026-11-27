@@ -1,0 +1,19 @@
+{
+  "name": "@mayoristas/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/worker.js",
+  "dependencies": {
+    "@mayoristas/ai-provider": "workspace:*",
+    "@mayoristas/config": "workspace:*",
+    "@mayoristas/core-domain": "workspace:*",
+    "@mayoristas/db": "workspace:*",
+    "@mayoristas/messaging-provider": "workspace:*",
+    "@mayoristas/secrets-manager": "workspace:*",
+    "@mayoristas/shared": "workspace:*",
+    "bullmq": "^5.41.6",
+    "ioredis": "^5.5.0",
+    "pino": "^9.6.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@mayoristas/core-domain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1131.0",
+    "@mayoristas/ai-provider": "workspace:*",
+    "@mayoristas/config": "workspace:*",
+    "@mayoristas/db": "workspace:*",
+    "@mayoristas/messaging-provider": "workspace:*",
+    "@mayoristas/payment-provider": "workspace:*",
+    "@mayoristas/shared": "workspace:*",
+    "drizzle-orm": "^0.38.4",
+    "pg": "^8.13.3",
+    "qrcode": "^1.5.4",
+    "web-push": "^3.6.7"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@mayoristas/config",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "zod": "^3.23.8"
+  }
+}
