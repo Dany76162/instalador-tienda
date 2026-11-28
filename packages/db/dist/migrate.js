@@ -754,4 +754,10 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
   `),await T.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS support_link_token TEXT;
+  `),await T.query(`
+    ALTER TABLE app_settings
+      ADD COLUMN IF NOT EXISTS custom_domain TEXT,
+      ADD COLUMN IF NOT EXISTS custom_domain_status VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS custom_domain_ref TEXT,
+      ADD COLUMN IF NOT EXISTS custom_domain_records JSONB NOT NULL DEFAULT '[]'::jsonb;
   `)}export{U as runMigrations};
