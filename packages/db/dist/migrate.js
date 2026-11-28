@@ -1,5 +1,5 @@
-import d from"node:crypto";import{getDbPool as a}from"./client.js";const _=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=d.createHash("sha256");await s({async query(e){T.update(e.replace(/\s+/g," ").trim()).update(`
-`)}}),N=T.digest("hex")}return N}async function o(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const e=a();if(!(!T.force&&await o(e)))for(let E=1;;E++)try{await O(!!T.force);return}catch(t){if(t?.code!==r||E>i)throw t;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(A=>setTimeout(A,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[_]),!T&&await o(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await s(E),await E.query(`
+import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=_.createHash("sha256");await s({async query(e){T.update(e.replace(/\s+/g," ").trim()).update(`
+`)}}),N=T.digest("hex")}return N}async function o(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const e=a();if(!(!T.force&&await o(e)))for(let E=1;;E++)try{await O(!!T.force);return}catch(t){if(t?.code!==r||E>i)throw t;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(A=>setTimeout(A,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[d]),!T&&await o(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await s(E),await E.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id INT PRIMARY KEY CHECK (id = 1),
         fingerprint VARCHAR(64) NOT NULL,
@@ -751,4 +751,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const _=74820
   `),await T.query(`
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS payment_notified_at TIMESTAMPTZ;
+  `),await T.query(`
+    ALTER TABLE app_settings
+      ADD COLUMN IF NOT EXISTS support_link_token TEXT;
   `)}export{U as runMigrations};
