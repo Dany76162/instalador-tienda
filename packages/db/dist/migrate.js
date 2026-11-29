@@ -763,4 +763,7 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
   `),await T.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS whatsapp_community_url TEXT;
+  `),await T.query(`
+    ALTER TABLE products
+      ADD COLUMN IF NOT EXISTS collections TEXT[] NOT NULL DEFAULT '{}';
   `)}export{U as runMigrations};
