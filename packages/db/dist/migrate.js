@@ -769,4 +769,7 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
   `),await T.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false;
+  `),await T.query(`
+    ALTER TABLE products
+      ADD COLUMN IF NOT EXISTS video_url TEXT;
   `)}export{U as runMigrations};
