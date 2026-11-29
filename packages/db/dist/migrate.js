@@ -760,4 +760,7 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
       ADD COLUMN IF NOT EXISTS custom_domain_status VARCHAR(20),
       ADD COLUMN IF NOT EXISTS custom_domain_ref TEXT,
       ADD COLUMN IF NOT EXISTS custom_domain_records JSONB NOT NULL DEFAULT '[]'::jsonb;
+  `),await T.query(`
+    ALTER TABLE app_settings
+      ADD COLUMN IF NOT EXISTS whatsapp_community_url TEXT;
   `)}export{U as runMigrations};
