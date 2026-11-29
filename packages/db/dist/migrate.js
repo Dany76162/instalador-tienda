@@ -766,4 +766,7 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
   `),await T.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS collections TEXT[] NOT NULL DEFAULT '{}';
+  `),await T.query(`
+    ALTER TABLE products
+      ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false;
   `)}export{U as runMigrations};
