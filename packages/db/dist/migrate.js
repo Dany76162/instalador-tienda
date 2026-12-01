@@ -772,4 +772,8 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
   `),await T.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS video_url TEXT;
+  `),await T.query(`
+    ALTER TABLE order_items
+      ADD COLUMN IF NOT EXISTS sale_unit_name_snapshot VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS sale_unit_size_snapshot INTEGER;
   `)}export{U as runMigrations};
