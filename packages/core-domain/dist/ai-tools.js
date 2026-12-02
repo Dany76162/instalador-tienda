@@ -121,11 +121,11 @@ ${p}`:""}`}async function Z(a,p,t,y,f={}){if(f.mode==="READ_ONLY"){if(!x.has(p))
               ) ORDER BY v.size
             ) as variants
            FROM products p
-           JOIN product_variants v ON p.id = v.product_id
-           WHERE p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2
+           JOIN product_variants v ON p.id = v.product_id AND v.is_active = true
+           WHERE (p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2) AND p.is_active = true
            GROUP BY p.id
            ORDER BY (SELECT COUNT(*) FROM product_images pi WHERE pi.product_id = p.id) DESC, p.created_at DESC
-           LIMIT 1`,[o,`%${o.toLowerCase()}%`]);if(s.rowCount===0)return{success:!1,error:"Producto no encontrado"};const e=s.rows[0],r=g(e,await C(a));return{success:!0,data:{id:e.id,name:e.name,sku:e.sku_base,description:e.description,category:e.category,...L(e),wholesalePrice:parseFloat(e.wholesale_price),minWholesaleUnits:e.min_wholesale_units||1,...b(r),hasImages:(e.image_count||0)>0,priceTiers:e.price_tiers||[],variants:e.variants||[]}}}case"getVariantStock":{let o=t.variantId;if(!o&&t.sku){const m=await a.query("SELECT id FROM product_variants WHERE sku = $1 OR sku ILIKE $1",[t.sku]);m.rowCount&&m.rowCount>0&&(o=m.rows[0].id)}let s=t.productId;if(!o&&(t.productId||t.productName||t.skuBase)){const m=(t.productId||t.productName||t.skuBase||"").trim(),i=(t.color||t.colorName||"").trim().toLowerCase(),u=(t.size||"").trim().toUpperCase();if(!i&&!u){const _=await a.query("SELECT p.id, p.name FROM products p WHERE p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2 LIMIT 1",[m,`%${m.toLowerCase()}%`]);if(_.rowCount&&_.rowCount>0){const E=_.rows[0],I=await a.query(`SELECT v.color_name, v.size, (v.physical_stock - v.reserved_stock)::INT as available_stock
+           LIMIT 1`,[o,`%${o.toLowerCase()}%`]);if(s.rowCount===0)return{success:!1,error:"Producto no encontrado"};const e=s.rows[0],r=g(e,await C(a));return{success:!0,data:{id:e.id,name:e.name,sku:e.sku_base,description:e.description,category:e.category,...L(e),wholesalePrice:parseFloat(e.wholesale_price),minWholesaleUnits:e.min_wholesale_units||1,...b(r),hasImages:(e.image_count||0)>0,priceTiers:e.price_tiers||[],variants:e.variants||[]}}}case"getVariantStock":{let o=t.variantId;if(!o&&t.sku){const m=await a.query("SELECT id FROM product_variants WHERE sku = $1 OR sku ILIKE $1",[t.sku]);m.rowCount&&m.rowCount>0&&(o=m.rows[0].id)}let s=t.productId;if(!o&&(t.productId||t.productName||t.skuBase)){const m=(t.productId||t.productName||t.skuBase||"").trim(),i=(t.color||t.colorName||"").trim().toLowerCase(),u=(t.size||"").trim().toUpperCase();if(!i&&!u){const _=await a.query("SELECT p.id, p.name FROM products p WHERE (p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2) AND p.is_active = true LIMIT 1",[m,`%${m.toLowerCase()}%`]);if(_.rowCount&&_.rowCount>0){const E=_.rows[0],I=await a.query(`SELECT v.color_name, v.size, (v.physical_stock - v.reserved_stock)::INT as available_stock
                  FROM product_variants v
                  WHERE v.product_id = $1 AND v.is_active = true AND (v.physical_stock - v.reserved_stock) > 0
                  ORDER BY (v.physical_stock - v.reserved_stock) DESC, v.color_name ASC, v.size ASC
@@ -133,10 +133,11 @@ ${p}`:""}`}async function Z(a,p,t,y,f={}){if(f.mode==="READ_ONLY"){if(!x.has(p))
              FROM product_variants v
              JOIN products p ON v.product_id = p.id
              WHERE (p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2)
+               AND p.is_active = true AND v.is_active = true
                AND (LOWER(v.color_name) = $3 OR LOWER(v.color_name) LIKE $4)
                AND (UPPER(v.size) = $5)
              ORDER BY (v.physical_stock - v.reserved_stock) DESC
-             LIMIT 1`,[m,`%${m.toLowerCase()}%`,i,`%${i}%`,u]);v.rowCount&&v.rowCount>0&&(o=v.rows[0].id,s=v.rows[0].product_id)}if(!o){const m=(t.productId||t.productName||t.skuBase||"").trim();if(m){const i=await a.query("SELECT p.id, p.name FROM products p WHERE p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2 LIMIT 1",[m,`%${m.toLowerCase()}%`]);if(i.rowCount&&i.rowCount>0){const u=i.rows[0],v=await a.query(`SELECT v.color_name, v.size, (v.physical_stock - v.reserved_stock)::INT as available_stock
+             LIMIT 1`,[m,`%${m.toLowerCase()}%`,i,`%${i}%`,u]);v.rowCount&&v.rowCount>0&&(o=v.rows[0].id,s=v.rows[0].product_id)}if(!o){const m=(t.productId||t.productName||t.skuBase||"").trim();if(m){const i=await a.query("SELECT p.id, p.name FROM products p WHERE (p.id::text = $1 OR p.sku_base ILIKE $1 OR LOWER(p.name) LIKE $2) AND p.is_active = true LIMIT 1",[m,`%${m.toLowerCase()}%`]);if(i.rowCount&&i.rowCount>0){const u=i.rows[0],v=await a.query(`SELECT v.color_name, v.size, (v.physical_stock - v.reserved_stock)::INT as available_stock
                  FROM product_variants v
                  WHERE v.product_id = $1 AND v.is_active = true AND (v.physical_stock - v.reserved_stock) > 0
                  ORDER BY (v.physical_stock - v.reserved_stock) DESC, v.color_name ASC, v.size ASC

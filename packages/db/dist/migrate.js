@@ -1,12 +1,12 @@
-import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=_.createHash("sha256");await s({async query(e){T.update(e.replace(/\s+/g," ").trim()).update(`
-`)}}),N=T.digest("hex")}return N}async function o(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const e=a();if(!(!T.force&&await o(e)))for(let E=1;;E++)try{await O(!!T.force);return}catch(t){if(t?.code!==r||E>i)throw t;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(A=>setTimeout(A,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[d]),!T&&await o(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await s(E),await E.query(`
+import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=_.createHash("sha256");await A({async query(e){T.update(e.replace(/\s+/g," ").trim()).update(`
+`)}}),N=T.digest("hex")}return N}async function o(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const e=a();if(!(!T.force&&await o(e)))for(let E=1;;E++)try{await O(!!T.force);return}catch(t){if(t?.code!==r||E>i)throw t;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(s=>setTimeout(s,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[d]),!T&&await o(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await A(E),await E.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id INT PRIMARY KEY CHECK (id = 1),
         fingerprint VARCHAR(64) NOT NULL,
         applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
       );
     `),await E.query(`INSERT INTO schema_migrations (id, fingerprint, applied_at) VALUES (1, $1, NOW())
-       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await L()]),await E.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(t){throw await E.query("ROLLBACK").catch(()=>{}),t?.code!==r&&console.error("\u274C Error ejecutando migraciones:",t),t}finally{E.release()}}async function s(T){await T.query(`
+       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await L()]),await E.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(t){throw await E.query("ROLLBACK").catch(()=>{}),t?.code!==r&&console.error("\u274C Error ejecutando migraciones:",t),t}finally{E.release()}}async function A(T){await T.query(`
     DO $$ BEGIN
       CREATE TYPE user_role AS ENUM ('BUSINESS_ADMIN', 'WAREHOUSE_OPERATOR', 'SALES_AGENT', 'TECHNICAL_SUPPORT');
     EXCEPTION WHEN duplicate_object THEN null;
@@ -776,4 +776,21 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
     ALTER TABLE order_items
       ADD COLUMN IF NOT EXISTS sale_unit_name_snapshot VARCHAR(30),
       ADD COLUMN IF NOT EXISTS sale_unit_size_snapshot INTEGER;
-  `)}export{U as runMigrations};
+  `),await T.query(`
+    ALTER TABLE app_settings
+      ADD COLUMN IF NOT EXISTS low_stock_threshold INTEGER NOT NULL DEFAULT 3;
+    ALTER TABLE payments
+      ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE order_items
+      ADD COLUMN IF NOT EXISTS unit_cost_snapshot NUMERIC(12, 2);
+  `),await T.query(`
+    UPDATE payments
+       SET approved_at = COALESCE(
+             CASE WHEN raw_payload->>'date_approved' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+                  THEN (raw_payload->>'date_approved')::timestamptz END,
+             CASE WHEN raw_payload->>'registeredAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+                  THEN (raw_payload->>'registeredAt')::timestamptz END,
+             created_at)
+     WHERE approved_at IS NULL
+       AND status IN ('APPROVED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'CHARGED_BACK');
+  `),await T.query("CREATE INDEX IF NOT EXISTS idx_payments_approved_at ON payments (approved_at) WHERE approved_at IS NOT NULL;")}export{U as runMigrations};

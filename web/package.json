@@ -6,7 +6,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
+    "lint": "eslint . --max-warnings=0",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
     "test:concurrency": "pnpm --filter @mayoristas/core-domain test:concurrency",
@@ -17,16 +17,21 @@
     "test:db:setup": "pnpm --filter @mayoristas/db test-db:setup:local",
     "test:db:guard": "pnpm --filter @mayoristas/db test:guard:integration:local",
     "test:db:down": "docker compose -f docker-compose.test.yml down -v",
-    "db:backup": "npx tsx scripts/backup-db.ts",
-    "db:restore": "npx tsx scripts/restore-db.ts",
+    "db:backup": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/respaldo.ts",
+    "db:restore": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/restaurar.ts",
     "respaldo": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/respaldo.ts",
     "restaurar": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/restaurar.ts",
+    "verificar-respaldo": "pnpm --silent --filter @mayoristas/core-domain exec tsx ../../scripts/verificar-respaldo.ts",
+    "validar": "bash scripts/validar-local.sh",
     "provision-client": "npx tsx scripts/provision-client.ts"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "pg": "^8.23.0",
     "turbo": "^2.4.4",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.74.0"
   }
 }
