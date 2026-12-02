@@ -13,6 +13,8 @@
     "@mayoristas/payment-provider": "workspace:*",
     "@mayoristas/shared": "workspace:*",
     "drizzle-orm": "^0.38.4",
+    "fast-xml-parser": "^4.5.7",
+    "node-forge": "^1.4.4",
     "pg": "^8.13.3",
     "qrcode": "^1.5.4",
     "web-push": "^3.6.7"

@@ -1,12 +1,12 @@
-import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=_.createHash("sha256");await A({async query(e){T.update(e.replace(/\s+/g," ").trim()).update(`
-`)}}),N=T.digest("hex")}return N}async function o(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const e=a();if(!(!T.force&&await o(e)))for(let E=1;;E++)try{await O(!!T.force);return}catch(t){if(t?.code!==r||E>i)throw t;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(s=>setTimeout(s,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[d]),!T&&await o(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await A(E),await E.query(`
+import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=748201935,r="40P01",i=4;let N=null;async function L(){if(!N){const T=_.createHash("sha256");await o({async query(t){T.update(t.replace(/\s+/g," ").trim()).update(`
+`)}}),N=T.digest("hex")}return N}async function s(T){return(await T.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await T.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await L():!1}async function U(T={}){const t=a();if(!(!T.force&&await s(t)))for(let E=1;;E++)try{await O(!!T.force);return}catch(e){if(e?.code!==r||E>i)throw e;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${E} de ${i}...`),await new Promise(A=>setTimeout(A,200*E+Math.floor(Math.random()*200)))}}async function O(T){const E=await a().connect();try{if(await E.query("BEGIN"),await E.query("SELECT pg_advisory_xact_lock($1)",[d]),!T&&await s(E)){await E.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await o(E),await E.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id INT PRIMARY KEY CHECK (id = 1),
         fingerprint VARCHAR(64) NOT NULL,
         applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
       );
     `),await E.query(`INSERT INTO schema_migrations (id, fingerprint, applied_at) VALUES (1, $1, NOW())
-       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await L()]),await E.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(t){throw await E.query("ROLLBACK").catch(()=>{}),t?.code!==r&&console.error("\u274C Error ejecutando migraciones:",t),t}finally{E.release()}}async function A(T){await T.query(`
+       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await L()]),await E.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(e){throw await E.query("ROLLBACK").catch(()=>{}),e?.code!==r&&console.error("\u274C Error ejecutando migraciones:",e),e}finally{E.release()}}async function o(T){await T.query(`
     DO $$ BEGIN
       CREATE TYPE user_role AS ENUM ('BUSINESS_ADMIN', 'WAREHOUSE_OPERATOR', 'SALES_AGENT', 'TECHNICAL_SUPPORT');
     EXCEPTION WHEN duplicate_object THEN null;
@@ -793,4 +793,68 @@ import _ from"node:crypto";import{getDbPool as a}from"./client.js";const d=74820
              created_at)
      WHERE approved_at IS NULL
        AND status IN ('APPROVED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'CHARGED_BACK');
-  `),await T.query("CREATE INDEX IF NOT EXISTS idx_payments_approved_at ON payments (approved_at) WHERE approved_at IS NOT NULL;")}export{U as runMigrations};
+  `),await T.query("CREATE INDEX IF NOT EXISTS idx_payments_approved_at ON payments (approved_at) WHERE approved_at IS NOT NULL;"),await T.query(`
+    ALTER TABLE app_settings
+      ADD COLUMN IF NOT EXISTS fiscal_enabled BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS fiscal_environment VARCHAR(20) NOT NULL DEFAULT 'homologacion',
+      ADD COLUMN IF NOT EXISTS fiscal_cuit VARCHAR(11),
+      ADD COLUMN IF NOT EXISTS fiscal_legal_name VARCHAR(150),
+      ADD COLUMN IF NOT EXISTS fiscal_tax_condition VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS fiscal_address VARCHAR(200),
+      ADD COLUMN IF NOT EXISTS fiscal_gross_income VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS fiscal_activity_start VARCHAR(10),
+      ADD COLUMN IF NOT EXISTS fiscal_point_of_sale INTEGER,
+      ADD COLUMN IF NOT EXISTS fiscal_vat_rate NUMERIC(5, 2) NOT NULL DEFAULT 21,
+      ADD COLUMN IF NOT EXISTS fiscal_certificates JSONB NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS fiscal_last_test JSONB;
+
+    CREATE TABLE IF NOT EXISTS fiscal_invoices (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id UUID REFERENCES orders(id) NOT NULL,
+      kind VARCHAR(20) NOT NULL,
+      environment VARCHAR(20) NOT NULL,
+      issuer_cuit VARCHAR(11) NOT NULL,
+      point_of_sale INTEGER NOT NULL,
+      voucher_type INTEGER NOT NULL,
+      number INTEGER NOT NULL,
+      status VARCHAR(20) NOT NULL,
+      issue_date VARCHAR(8) NOT NULL,
+      cae VARCHAR(14),
+      cae_due_date VARCHAR(8),
+      receiver_tax_condition VARCHAR(30) NOT NULL,
+      receiver_doc_type INTEGER NOT NULL,
+      receiver_doc_number VARCHAR(11) NOT NULL,
+      receiver_name VARCHAR(150) NOT NULL,
+      receiver_address VARCHAR(200),
+      sale_condition VARCHAR(60),
+      total NUMERIC(14, 2) NOT NULL,
+      net NUMERIC(14, 2) NOT NULL,
+      vat NUMERIC(14, 2) NOT NULL,
+      vat_rate NUMERIC(5, 2),
+      issuer_snapshot JSONB NOT NULL,
+      items_snapshot JSONB NOT NULL,
+      associated_invoice_id UUID,
+      voided_by_id UUID,
+      messages JSONB NOT NULL DEFAULT '[]'::jsonb,
+      raw_response TEXT,
+      created_by_user_id UUID REFERENCES users(id),
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+      authorized_at TIMESTAMP WITH TIME ZONE
+    );
+
+    -- Un n\xFAmero de comprobante no se usa dos veces (los rechazados no consumen n\xFAmero)
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_invoices_number
+      ON fiscal_invoices (environment, issuer_cuit, point_of_sale, voucher_type, number)
+      WHERE status <> 'REJECTED';
+    -- Una sola factura vigente por pedido (la anulada con nota de cr\xE9dito deja de contar)
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_invoices_order
+      ON fiscal_invoices (order_id, environment)
+      WHERE kind = 'INVOICE' AND status <> 'REJECTED' AND voided_by_id IS NULL;
+    -- Una sola nota de cr\xE9dito por factura
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_invoices_credit_note
+      ON fiscal_invoices (associated_invoice_id)
+      WHERE kind = 'CREDIT_NOTE' AND status <> 'REJECTED';
+    CREATE INDEX IF NOT EXISTS idx_fiscal_invoices_order ON fiscal_invoices (order_id);
+    CREATE INDEX IF NOT EXISTS idx_fiscal_invoices_created ON fiscal_invoices (created_at DESC);
+  `)}export{U as runMigrations};
