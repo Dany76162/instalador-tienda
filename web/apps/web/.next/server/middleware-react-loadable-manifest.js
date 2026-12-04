@@ -1,1 +1,1 @@
-self.__REACT_LOADABLE_MANIFEST="{}";
+self.__REACT_LOADABLE_MANIFEST='{"components/CameraBarcodeScanner.tsx -> ./zxing-detector":{"id":8551,"files":["static/chunks/3342.aebefb31b974778a.js","static/chunks/8551.63a415aa6ad9060e.js"]}}';

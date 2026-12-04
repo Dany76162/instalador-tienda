@@ -1,1 +1,1 @@
-const f={id:"afe94a3ffdcf",date:"2026-12-02"};export{f as RELEASE};
+const t={id:"351ffb9b3672",date:"2026-12-04"};export{t as RELEASE};

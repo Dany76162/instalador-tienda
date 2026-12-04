@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sin conexión</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
+  main { max-width: 360px; text-align: center; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { font-size: 15px; line-height: 1.5; color: #475569; margin: 0 0 12px; }
+  button { margin-top: 8px; padding: 12px 20px; border: 0; border-radius: 12px; background: #0f172a; color: #fff; font-size: 15px; font-weight: 700; }
+  @media (prefers-color-scheme: dark) { body { background: #0f172a; color: #f8fafc; } p { color: #cbd5e1; } button { background: #f8fafc; color: #0f172a; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sin conexión a internet</h1>
+  <p>El teléfono no tiene internet en este momento. Las ventas, cobros y pedidos se registran en el servidor, así que hace falta conexión para seguir.</p>
+  <p>Nada se perdió: cuando vuelva la conexión, tocá «Reintentar».</p>
+  <button type="button" onclick="location.reload()">Reintentar</button>
+</main>
+</body>
+</html>

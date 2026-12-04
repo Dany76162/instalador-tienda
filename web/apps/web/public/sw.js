@@ -1,7 +1,11 @@
 // Service Worker para PWA Mayorista / Catálogo
-const CACHE_NAME = 'mayoristas-pwa-v1';
+// Siempre va primero a la red: la app instalada recibe cada actualización del servidor apenas se publica.
+// Lo único guardado en el teléfono es la página «Sin conexión», para no mostrar un error del navegador.
+const CACHE_NAME = 'mayoristas-pwa-v2';
+const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' }))).catch(() => undefined));
   self.skipWaiting();
 });
 
@@ -17,10 +21,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Passthrough con fallback de red
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  // Las pantallas: red primero; sin conexión, la página «Sin conexión». El resto (datos, imágenes): directo a la red.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
+    );
+  }
 });
 
 // Evento Push (Notificaciones Web Push en segundo plano / app cerrada)

@@ -10,6 +10,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
     "test:concurrency": "pnpm --filter @mayoristas/core-domain test:concurrency",
+    "test:repo": "node --test scripts/tests/repo-hygiene.test.mjs",
     "db:generate": "pnpm --filter @mayoristas/db generate",
     "db:migrate": "pnpm --filter @mayoristas/db migrate",
     "db:seed": "pnpm --filter @mayoristas/db seed",
