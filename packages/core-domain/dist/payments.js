@@ -5,13 +5,13 @@ import{OrderStatus as E,PaymentStatus as i,OrderReconciliationStatus as _}from"@
      FOR UPDATE`,[p||N]);if(D.rowCount===0)throw new W(`No se encontr\xF3 el pedido correspondiente a la referencia: ${p||N}`,"ORDER_NOT_FOUND");e=await u.getPayment(n),e=H(e);const s=D.rows[0],a=s.id,d=s.order_code,o=parseFloat(s.total_amount),I=e.transactionAmount||0,S=(e.currencyId||s.currency).toUpperCase(),f=(s.currency||"ARS").toUpperCase(),C=`MP_PAY_${n}`,L=await t.query("SELECT id, status, transaction_amount, refunded_amount, updated_at FROM payments WHERE provider = 'MERCADOPAGO' AND idempotency_key = $1",[C]),$=L.rowCount?L.rows[0]:null,M=e.status===i.REFUNDED||e.status===i.CHARGED_BACK,v=Number(e.transactionAmountRefunded||0),T=M?I:e.status===i.PARTIALLY_REFUNDED?Math.min(I,Math.max(0,v)):0,g=$&&$.status===e.status&&Math.abs(parseFloat($.refunded_amount||"0")-T)<.005;if(S!==f)return await t.query(`INSERT INTO payments (
         order_id, provider, external_payment_id, idempotency_key, status, transaction_amount, currency, raw_payload
       ) VALUES ($1, 'MERCADOPAGO', $2, $3, 'IN_PROCESS', $4, $5, $6)
-      ON CONFLICT (idempotency_key) DO UPDATE SET status = 'IN_PROCESS', updated_at = NOW()`,[a,n,C,I,S,JSON.stringify(e.rawPayload||{})]),await t.query(`UPDATE orders
+      ON CONFLICT (tenant_id, idempotency_key) DO UPDATE SET status = 'IN_PROCESS', updated_at = NOW()`,[a,n,C,I,S,JSON.stringify(e.rawPayload||{})]),await t.query(`UPDATE orders
        SET status = 'PAYMENT_REVIEW', reconciliation_status = 'PAYMENT_REVIEW', updated_at = NOW()
        WHERE id = $1`,[a]),await t.query(`INSERT INTO audit_logs (action, details)
        VALUES ('PAYMENT_CURRENCY_MISMATCH', $1)`,[JSON.stringify({orderId:a,orderCode:d,orderCurrency:f,paymentCurrency:S,paymentAmount:I,externalPaymentId:n})]),{success:!1,orderId:a,orderCode:d,paymentId:n,orderStatus:E.PAYMENT_REVIEW,paymentStatus:i.IN_PROCESS,reconciliationStatus:_.PAYMENT_REVIEW,expectedAmount:o,netPaidAmount:0,balanceDue:o,overpaymentAmount:0,actionTaken:"PAYMENT_REVIEW",reason:`Moneda discordante: pedido ${f}, pago recibido ${S}. Requiere revisi\xF3n manual.`};const y=(await t.query(`INSERT INTO payments (
       order_id, provider, external_payment_id, idempotency_key, status, transaction_amount, currency, raw_payload, refunded_amount
     ) VALUES ($1, 'MERCADOPAGO', $2, $3, $4, $5, $6, $7, $8)
-    ON CONFLICT (idempotency_key) DO UPDATE
+    ON CONFLICT (tenant_id, idempotency_key) DO UPDATE
       SET status = EXCLUDED.status,
           transaction_amount = EXCLUDED.transaction_amount,
           raw_payload = EXCLUDED.raw_payload,

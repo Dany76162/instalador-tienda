@@ -1,12 +1,12 @@
-import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=748201935,r="40P01",s=4;let t=null;async function i(){if(!t){const E=d.createHash("sha256");await _({async query(N){E.update(N.replace(/\s+/g," ").trim()).update(`
-`)}}),t=E.digest("hex")}return t}async function L(E){return(await E.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await E.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await i():!1}async function U(E={}){const N=a();if(!(!E.force&&await L(N)))for(let e=1;;e++)try{await I(!!E.force);return}catch(T){if(T?.code!==r||e>s)throw T;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${e} de ${s}...`),await new Promise(A=>setTimeout(A,200*e+Math.floor(Math.random()*200)))}}async function I(E){const e=await a().connect();try{if(await e.query("BEGIN"),await e.query("SELECT pg_advisory_xact_lock($1)",[o]),!E&&await L(e)){await e.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await _(e),await e.query(`
+import d from"node:crypto";import{getDbPool as N,resetDbSessionCache as L}from"./client.js";import{runAsSystem as A}from"./tenancy.js";const I=748201935,n="40P01",_=4;let T=null;async function s(){if(!T){const e=d.createHash("sha256");await r({async query(E){e.update(E.replace(/\s+/g," ").trim()).update(`
+`)}}),T=e.digest("hex")}return T}async function i(e){return(await e.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0]?.present?(await e.query("SELECT fingerprint FROM schema_migrations WHERE id = 1")).rows[0]?.fingerprint===await s():!1}async function l(e={}){try{await A(()=>O(e))}finally{L()}}async function O(e){const E=N();if(!(!e.force&&await i(E)))for(let t=1;;t++)try{await u(!!e.force);return}catch(a){if(a?.code!==n||t>_)throw a;console.warn(`\u26A0\uFE0F Migraciones interrumpidas por un bloqueo cruzado; reintento ${t} de ${_}...`),await new Promise(o=>setTimeout(o,200*t+Math.floor(Math.random()*200)))}}async function u(e){const t=await N().connect();try{if(await t.query("BEGIN"),await t.query("SELECT pg_advisory_xact_lock($1)",[I]),!e&&await i(t)){await t.query("COMMIT");return}console.log("\u{1F504} Ejecutando migraciones DDL en PostgreSQL..."),await r(t),await t.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id INT PRIMARY KEY CHECK (id = 1),
         fingerprint VARCHAR(64) NOT NULL,
         applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
       );
-    `),await e.query(`INSERT INTO schema_migrations (id, fingerprint, applied_at) VALUES (1, $1, NOW())
-       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await i()]),await e.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(T){throw await e.query("ROLLBACK").catch(()=>{}),T?.code!==r&&console.error("\u274C Error ejecutando migraciones:",T),T}finally{e.release()}}async function _(E){await E.query(`
+    `),await t.query(`INSERT INTO schema_migrations (id, fingerprint, applied_at) VALUES (1, $1, NOW())
+       ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, applied_at = NOW()`,[await s()]),await t.query("COMMIT"),console.log("\u2705 Migraciones aplicadas con \xE9xito.")}catch(a){throw await t.query("ROLLBACK").catch(()=>{}),a?.code!==n&&console.error("\u274C Error ejecutando migraciones:",a),a}finally{t.release()}}async function r(e){await e.query(`
     DO $$ BEGIN
       CREATE TYPE user_role AS ENUM ('BUSINESS_ADMIN', 'WAREHOUSE_OPERATOR', 'SALES_AGENT', 'TECHNICAL_SUPPORT');
     EXCEPTION WHEN duplicate_object THEN null;
@@ -26,9 +26,9 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       CREATE TYPE inventory_movement_type AS ENUM ('IN_PURCHASE', 'SALE_DELIVERY', 'RESERVATION_HOLD', 'RESERVATION_RELEASE', 'CUSTOMER_RETURN', 'MANUAL_ADJUSTMENT', 'DAMAGED_LOSS', 'ORDER_CANCELLED');
     EXCEPTION WHEN duplicate_object THEN null;
     END $$;
-  `),await E.query(`
+  `),await e.query(`
     CREATE SEQUENCE IF NOT EXISTS order_code_seq START WITH 1001 INCREMENT BY 1;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS app_settings (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       business_name VARCHAR(150) NOT NULL,
@@ -239,7 +239,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       tokens_output INT DEFAULT 0 NOT NULL,
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
     );
-  `),await E.query(`
+  `),await e.query(`
     CREATE INDEX IF NOT EXISTS idx_product_variants_sku ON product_variants(sku);
     CREATE INDEX IF NOT EXISTS idx_product_variants_product_id ON product_variants(product_id);
     CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
@@ -249,7 +249,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     CREATE INDEX IF NOT EXISTS idx_outbox_events_processed ON outbox_events(processed);
     CREATE INDEX IF NOT EXISTS idx_conversations_chat ON conversations(external_chat_id);
     CREATE INDEX IF NOT EXISTS idx_conv_messages_conv ON conversation_messages(conversation_id);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings 
       ADD COLUMN IF NOT EXISTS business_timezone VARCHAR(50) DEFAULT 'America/Argentina/Buenos_Aires' NOT NULL,
       ADD COLUMN IF NOT EXISTS business_segments JSONB DEFAULT '["Mujer", "Hombre"]'::jsonb NOT NULL,
@@ -271,7 +271,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ADD COLUMN IF NOT EXISTS pack_id_snapshot UUID,
       ADD COLUMN IF NOT EXISTS attribute_values_snapshot JSONB DEFAULT '{}'::jsonb NOT NULL,
       ADD COLUMN IF NOT EXISTS rule_applied_snapshot VARCHAR(150);
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS product_types (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       name VARCHAR(100) NOT NULL,
@@ -388,133 +388,18 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
       updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
     );
-  `),await E.query(`
+  `),await e.query(`
     CREATE INDEX IF NOT EXISTS idx_products_type_id ON products(product_type_id);
     CREATE INDEX IF NOT EXISTS idx_price_tiers_product ON price_tiers(product_id);
     CREATE INDEX IF NOT EXISTS idx_product_curves_product ON product_curves(product_id);
     CREATE INDEX IF NOT EXISTS idx_product_packs_product ON product_packs(product_id);
     CREATE INDEX IF NOT EXISTS idx_promotions_active_dates ON promotions(is_active, start_at, end_at);
     CREATE INDEX IF NOT EXISTS idx_schedule_rules_active ON commercial_schedule_rules(is_active);
-  `),await E.query(`
-    -- Atributos est\xE1ndar
-    INSERT INTO attribute_definitions (slug, name, attribute_type, default_options)
-    VALUES 
-      ('talle-alfabetico', 'Talle Alfab\xE9tico', 'SELECT', '["XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL"]'::jsonb),
-      ('talle-numerico-indumentaria', 'Talle Num\xE9rico Indumentaria', 'SELECT', '["1", "2", "3", "4", "5", "6", "7", "8"]'::jsonb),
-      ('talle-jean-arg', 'Talle Jean ARG', 'SELECT', '["34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54", "56", "58", "60"]'::jsonb),
-      ('contorno-corpino', 'Contorno Corpi\xF1o', 'SELECT', '["85", "90", "95", "100", "105", "110", "115", "120", "125", "130"]'::jsonb),
-      ('copa-corpino', 'Copa Corpi\xF1o', 'SELECT', '["A", "B", "C", "D", "DD", "E", "F"]'::jsonb),
-      ('calzado-arg', 'N\xFAmero Calzado ARG', 'SELECT', '["34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"]'::jsonb),
-      ('medida-blanqueria', 'Medida Blanquer\xEDa', 'SELECT', '["1 Plaza", "1\xBD Plaza", "Twin", "2 Plazas", "2\xBD Plazas", "Queen", "King", "Super King"]'::jsonb),
-      ('color', 'Color', 'COLOR', '[]'::jsonb),
-      ('ancho-dtf', 'Ancho Film DTF', 'SELECT', '["30cm", "60cm", "120cm"]'::jsonb),
-      ('presentacion-tinta', 'Presentaci\xF3n Tinta DTF', 'SELECT', '["100ml", "250ml", "500ml", "1000ml"]'::jsonb)
-    ON CONFLICT (slug) DO NOTHING;
-
-    -- Product Types est\xE1ndar
-    INSERT INTO product_types (slug, name, business_segment, icon, description, sort_order)
-    VALUES
-      ('remera', 'Remera', 'Hombre/Mujer', 'Shirt', 'Remeras mangas cortas, largas, musculosas', 1),
-      ('buzo', 'Buzo', 'Hombre/Mujer', 'Layers', 'Buzos hoodie, cuello redondo, canguro', 2),
-      ('campera', 'Campera', 'Hombre/Mujer', 'Shield', 'Camperas de abrigo, rompevientos, inflables', 3),
-      ('jean', 'Jean / Pantal\xF3n', 'Hombre/Mujer', 'Tag', 'Jeans denim, pantalones chinos, babuchas', 4),
-      ('short', 'Short / Bermuda', 'Hombre/Mujer', 'Scissors', 'Shorts deportivos, bermudas de vestir', 5),
-      ('corpino', 'Corpi\xF1o', 'Lencer\xEDa', 'Heart', 'Corpi\xF1os con aro, bralettes, reductores', 6),
-      ('bombacha', 'Bombacha / Colaless', 'Lencer\xEDa', 'Sparkles', 'Bombachas vedetinas, colaless, culottes', 7),
-      ('conjunto-lenceria', 'Conjunto Lencer\xEDa', 'Lencer\xEDa', 'Package', 'Conjuntos armados corpi\xF1o + bombacha', 8),
-      ('calzado', 'Calzado / Zapatilla', 'Calzado', 'Footprints', 'Zapatillas deportivas, urbanas, zapatos', 9),
-      ('sabanas', 'S\xE1banas / Blanquer\xEDa', 'Blanquer\xEDa', 'Bed', 'Juegos de s\xE1banas, fundas de almohada', 10),
-      ('acolchado', 'Acolchado / Edred\xF3n', 'Blanquer\xEDa', 'Wind', 'Acolchados de pluma, sint\xE9ticos, frazadas', 11),
-      ('toallon', 'Toall\xF3n / Toallas', 'Blanquer\xEDa', 'Smile', 'Juegos de toalla y toall\xF3n hotelero', 12),
-      ('film-dtf', 'Film DTF', 'Insumos textiles / DTF', 'Film', 'Rollos de film para estampa por transferencia DTF', 13),
-      ('tinta-dtf', 'Tinta DTF', 'Insumos textiles / DTF', 'Droplet', 'Tintas CMYK y Blanca para DTF', 14),
-      ('insumo-textil', 'Insumo Textil', 'Insumos textiles / DTF', 'Box', 'Hilos, etiquetas, el\xE1sticos, cierres', 15),
-      ('accesorio', 'Accesorio / Complemento', 'Accesorios', 'Watch', 'Cinturones, gorras, medias, pa\xF1uelos', 16),
-      ('personalizado', 'Otro / Personalizado', 'Otro', 'PlusCircle', 'Cualquier producto con atributos a medida', 99)
-    ON CONFLICT (slug) DO NOTHING;
-  `),await E.query(`
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug IN ('remera', 'buzo', 'campera', 'short') AND ad.slug = 'color'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 2
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug IN ('remera', 'buzo', 'campera', 'short') AND ad.slug = 'talle-alfabetico'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'jean' AND ad.slug = 'color'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 2
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'jean' AND ad.slug = 'talle-jean-arg'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'corpino' AND ad.slug = 'color'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 2
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'corpino' AND ad.slug = 'contorno-corpino'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, false, 3
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'corpino' AND ad.slug = 'copa-corpino'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'calzado' AND ad.slug = 'color'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 2
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'calzado' AND ad.slug = 'calzado-arg'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug IN ('sabanas', 'acolchado') AND ad.slug = 'medida-blanqueria'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'film-dtf' AND ad.slug = 'ancho-dtf'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 1
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'tinta-dtf' AND ad.slug = 'color'
-    ON CONFLICT DO NOTHING;
-
-    INSERT INTO product_type_attributes (product_type_id, attribute_definition_id, is_required, sort_order)
-    SELECT pt.id, ad.id, true, 2
-    FROM product_types pt, attribute_definitions ad
-    WHERE pt.slug = 'tinta-dtf' AND ad.slug = 'presentacion-tinta'
-    ON CONFLICT DO NOTHING;
-  `),await E.query(`
+  `),await e.query(`
     UPDATE product_variants
     SET attribute_values = jsonb_build_object('size', size, 'color', color_name)
     WHERE attribute_values = '{}'::jsonb AND size IS NOT NULL;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings 
       ADD COLUMN IF NOT EXISTS legal_name VARCHAR(150),
       ADD COLUMN IF NOT EXISTS icon_url TEXT,
@@ -527,7 +412,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ADD COLUMN IF NOT EXISTS assistant_welcome_message TEXT,
       ADD COLUMN IF NOT EXISTS public_slug VARCHAR(100) DEFAULT 'catalogo-mayorista' NOT NULL,
       ADD COLUMN IF NOT EXISTS public_base_url TEXT;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS usage_ledger (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       provider VARCHAR(50) NOT NULL,
@@ -549,7 +434,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     CREATE INDEX IF NOT EXISTS idx_usage_ledger_provider ON usage_ledger(provider);
     CREATE INDEX IF NOT EXISTS idx_usage_ledger_created_at ON usage_ledger(created_at);
     CREATE INDEX IF NOT EXISTS idx_usage_ledger_model ON usage_ledger(model);
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS product_images (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       product_id UUID REFERENCES products(id) ON DELETE CASCADE NOT NULL,
@@ -565,26 +450,11 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     CREATE INDEX IF NOT EXISTS idx_product_images_product_id ON product_images(product_id);
     CREATE INDEX IF NOT EXISTS idx_product_images_variant_id ON product_images(variant_id);
     CREATE INDEX IF NOT EXISTS idx_product_images_storage_key ON product_images(storage_key);
-  `),await E.query(`
-    INSERT INTO product_images (product_id, storage_key, url, alt_text, sort_order, is_primary)
-    SELECT p.id,
-           elem.url,
-           elem.url,
-           p.name,
-           (elem.ord - 1)::int,
-           (elem.ord = 1)
-    FROM products p,
-         jsonb_array_elements_text(p.images) WITH ORDINALITY AS elem(url, ord)
-    WHERE jsonb_array_length(p.images) > 0
-      AND NOT EXISTS (
-        SELECT 1 FROM product_images pi WHERE pi.product_id = p.id
-      )
-    ON CONFLICT DO NOTHING;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS whatsapp_phone_number_id VARCHAR(64),
       ADD COLUMN IF NOT EXISTS whatsapp_business_account_id VARCHAR(64);
-  `),await E.query(`
+  `),await e.query(`
     UPDATE app_settings
     SET whatsapp_phone_number_id = legacy.encrypted_payload, updated_at = NOW()
     FROM (
@@ -597,14 +467,14 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     DELETE FROM encrypted_secrets
     WHERE key_name = 'META_PHONE_NUMBER_ID'
       AND EXISTS (SELECT 1 FROM app_settings WHERE whatsapp_phone_number_id IS NOT NULL);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS instagram_account_id VARCHAR(64),
       ADD COLUMN IF NOT EXISTS instagram_username VARCHAR(100);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE customers
       ADD COLUMN IF NOT EXISTS preferences JSONB DEFAULT '{}'::jsonb NOT NULL;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS follow_ups (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       kind VARCHAR(40) NOT NULL,
@@ -621,11 +491,11 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     CREATE UNIQUE INDEX IF NOT EXISTS uq_follow_ups_kind_order ON follow_ups (kind, order_id) WHERE order_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_follow_ups_conversation ON follow_ups (conversation_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_follow_ups_created ON follow_ups (created_at DESC);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS facebook_page_id VARCHAR(64),
       ADD COLUMN IF NOT EXISTS facebook_page_name VARCHAR(150);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS tiktok_app_id VARCHAR(100),
       ADD COLUMN IF NOT EXISTS tiktok_business_id VARCHAR(200),
@@ -639,13 +509,13 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
       updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
     );
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS retail_sales_enabled BOOLEAN DEFAULT false NOT NULL;
 
     ALTER TABLE promotions
       ADD COLUMN IF NOT EXISTS label VARCHAR(30) DEFAULT 'OFERTA' NOT NULL;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TYPE payment_status ADD VALUE IF NOT EXISTS 'CHARGED_BACK';
 
     ALTER TABLE orders
@@ -669,7 +539,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ELSE total_amount
     END
     WHERE reconciliation_status = 'UNPAID' AND amount_paid = 0 AND (status = 'PAID' OR payment_status = 'APPROVED');
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE conversation_messages
       ADD COLUMN IF NOT EXISTS media_urls JSONB DEFAULT '[]'::jsonb;
 
@@ -706,7 +576,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL;
 
     CREATE INDEX IF NOT EXISTS idx_push_log_message_id ON push_notifications_log(message_id);
-  `),await E.query(`
+  `),await e.query(`
     -- Importe devuelto de cada cobro: permite calcular el neto real de un reembolso parcial
     ALTER TABLE payments
       ADD COLUMN IF NOT EXISTS refunded_amount NUMERIC(12, 2) DEFAULT 0 NOT NULL;
@@ -718,7 +588,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ADD COLUMN IF NOT EXISTS archive_reason TEXT;
 
     CREATE INDEX IF NOT EXISTS idx_orders_archived_at ON orders(archived_at);
-  `),await E.query(`
+  `),await e.query(`
     -- NULL = instalaci\xF3n anterior a esta funci\xF3n: se comporta como indumentaria (talle y color), igual que siempre
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS business_profile JSONB;
@@ -726,7 +596,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     -- La primera opci\xF3n ya no es solo un talle: puede ser una presentaci\xF3n o un tama\xF1o con m\xE1s letras
     ALTER TABLE product_variants ALTER COLUMN size TYPE VARCHAR(50);
     ALTER TABLE order_items ALTER COLUMN size_snapshot TYPE VARCHAR(50);
-  `),await E.query(`
+  `),await e.query(`
     -- NULL = sin configurar: efectivo en caja para retiros; transferencia desactivada hasta cargar los datos
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS payment_options JSONB;
@@ -734,56 +604,56 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     -- NULL = pedido anterior a esta funci\xF3n o "a coordinar con el vendedor"
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS payment_method VARCHAR(30);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS ticket_printed_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS ticket_print_count INTEGER NOT NULL DEFAULT 0;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS sale_unit_name VARCHAR(30),
       ADD COLUMN IF NOT EXISTS sale_unit_size INTEGER NOT NULL DEFAULT 1,
       ADD COLUMN IF NOT EXISTS sale_unit_mixable BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS sale_unit_loose BOOLEAN NOT NULL DEFAULT false;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS brand VARCHAR(80),
       ADD COLUMN IF NOT EXISTS details JSONB NOT NULL DEFAULT '[]'::jsonb;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS payment_notified_at TIMESTAMPTZ;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS support_link_token TEXT;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS custom_domain TEXT,
       ADD COLUMN IF NOT EXISTS custom_domain_status VARCHAR(20),
       ADD COLUMN IF NOT EXISTS custom_domain_ref TEXT,
       ADD COLUMN IF NOT EXISTS custom_domain_records JSONB NOT NULL DEFAULT '[]'::jsonb;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS whatsapp_community_url TEXT;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS collections TEXT[] NOT NULL DEFAULT '{}';
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE products
       ADD COLUMN IF NOT EXISTS video_url TEXT;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE order_items
       ADD COLUMN IF NOT EXISTS sale_unit_name_snapshot VARCHAR(30),
       ADD COLUMN IF NOT EXISTS sale_unit_size_snapshot INTEGER;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS low_stock_threshold INTEGER NOT NULL DEFAULT 3;
     ALTER TABLE payments
       ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP WITH TIME ZONE;
     ALTER TABLE order_items
       ADD COLUMN IF NOT EXISTS unit_cost_snapshot NUMERIC(12, 2);
-  `),await E.query(`
+  `),await e.query(`
     UPDATE payments
        SET approved_at = COALESCE(
              CASE WHEN raw_payload->>'date_approved' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
@@ -793,7 +663,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
              created_at)
      WHERE approved_at IS NULL
        AND status IN ('APPROVED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'CHARGED_BACK');
-  `),await E.query("CREATE INDEX IF NOT EXISTS idx_payments_approved_at ON payments (approved_at) WHERE approved_at IS NOT NULL;"),await E.query(`
+  `),await e.query("CREATE INDEX IF NOT EXISTS idx_payments_approved_at ON payments (approved_at) WHERE approved_at IS NOT NULL;"),await e.query(`
     CREATE TABLE IF NOT EXISTS cash_sessions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       opened_by_user_id UUID REFERENCES users(id),
@@ -806,16 +676,13 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       difference NUMERIC(12, 2),
       notes TEXT
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS uq_cash_sessions_open ON cash_sessions ((true)) WHERE closed_at IS NULL;
     ALTER TABLE payments ADD COLUMN IF NOT EXISTS cash_session_id UUID REFERENCES cash_sessions(id);
     CREATE INDEX IF NOT EXISTS idx_payments_cash_session ON payments (cash_session_id) WHERE cash_session_id IS NOT NULL;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS sale_channel VARCHAR(20);
     CREATE INDEX IF NOT EXISTS idx_orders_sale_channel ON orders (sale_channel) WHERE sale_channel IS NOT NULL;
     ALTER TABLE product_variants ADD COLUMN IF NOT EXISTS barcode VARCHAR(64);
-    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_barcode ON product_variants (barcode) WHERE barcode IS NOT NULL;
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE product_variants ADD COLUMN IF NOT EXISTS pack_barcode VARCHAR(64);
-    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_pack_barcode ON product_variants (pack_barcode) WHERE pack_barcode IS NOT NULL;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS returned_amount NUMERIC(12, 2) NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS sale_returns (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -840,7 +707,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       sellable BOOLEAN NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_sale_return_items_order_item ON sale_return_items (order_item_id);
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS payment_refund_events (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       payment_id UUID REFERENCES payments(id) ON DELETE CASCADE NOT NULL,
@@ -858,40 +725,14 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       ON payment_refund_events (payment_id, external_refund_id) WHERE external_refund_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_payment_refund_events_effective ON payment_refund_events (effective_at);
     CREATE INDEX IF NOT EXISTS idx_payment_refund_events_payment ON payment_refund_events (payment_id);
-  `),await E.query(`
-    WITH pending AS (
-      SELECT p.id, p.order_id, p.status, p.raw_payload,
-             CASE WHEN p.status IN ('REFUNDED', 'CHARGED_BACK') THEN p.transaction_amount
-                  WHEN p.status = 'PARTIALLY_REFUNDED' THEN LEAST(p.refunded_amount, p.transaction_amount)
-                  ELSE 0 END AS refunded
-        FROM payments p
-       WHERE p.status IN ('REFUNDED', 'PARTIALLY_REFUNDED', 'CHARGED_BACK')
-         AND NOT EXISTS (SELECT 1 FROM payment_refund_events e WHERE e.payment_id = p.id)
-    ),
-    detailed AS (
-      INSERT INTO payment_refund_events (payment_id, order_id, kind, amount, effective_at, date_source, external_refund_id)
-      SELECT pending.id, pending.order_id, 'REFUND', (r->>'amount')::numeric(12, 2), (r->>'date_created')::timestamptz, 'PROVEEDOR', LEFT(r->>'id', 64)
-        FROM pending, jsonb_array_elements(CASE WHEN jsonb_typeof(pending.raw_payload->'refunds') = 'array' THEN pending.raw_payload->'refunds' ELSE '[]'::jsonb END) AS r
-       WHERE pending.status <> 'CHARGED_BACK'
-         AND r->>'id' IS NOT NULL
-         AND (r->>'amount') ~ '^[0-9]+([.][0-9]+)?$' AND (r->>'amount')::numeric > 0
-         AND (r->>'date_created') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
-      RETURNING payment_id, amount
-    ),
-    covered AS (SELECT payment_id, SUM(amount) AS total FROM detailed GROUP BY payment_id)
-    INSERT INTO payment_refund_events (payment_id, order_id, kind, amount, effective_at, date_source)
-    SELECT pending.id, pending.order_id, CASE WHEN pending.status = 'CHARGED_BACK' THEN 'CHARGEBACK' ELSE 'REFUND' END,
-           pending.refunded - COALESCE(covered.total, 0), NULL, 'DESCONOCIDA'
-      FROM pending LEFT JOIN covered ON covered.payment_id = pending.id
-     WHERE pending.refunded - COALESCE(covered.total, 0) > 0.005;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS installation_identity (
       singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
       installation_id UUID NOT NULL DEFAULT gen_random_uuid(),
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
     );
     INSERT INTO installation_identity (singleton) VALUES (true) ON CONFLICT (singleton) DO NOTHING;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS password_recovery_tokens (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
@@ -903,7 +744,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_password_recovery_tokens_user ON password_recovery_tokens (user_id);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE app_settings
       ADD COLUMN IF NOT EXISTS fiscal_enabled BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS fiscal_environment VARCHAR(20) NOT NULL DEFAULT 'homologacion',
@@ -967,7 +808,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       WHERE kind = 'CREDIT_NOTE' AND status <> 'REJECTED';
     CREATE INDEX IF NOT EXISTS idx_fiscal_invoices_order ON fiscal_invoices (order_id);
     CREATE INDEX IF NOT EXISTS idx_fiscal_invoices_created ON fiscal_invoices (created_at DESC);
-  `),await E.query(`
+  `),await e.query(`
     ALTER TABLE sale_returns ADD COLUMN IF NOT EXISTS refund_status VARCHAR(20) NOT NULL DEFAULT 'COMPLETED';
     ALTER TABLE sale_returns ADD COLUMN IF NOT EXISTS refund_reference VARCHAR(120);
     ALTER TABLE sale_returns ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMP WITH TIME ZONE;
@@ -983,7 +824,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
     EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     CREATE INDEX IF NOT EXISTS idx_sale_returns_open ON sale_returns (refund_status, created_at)
       WHERE refund_status IN ('REQUESTED', 'PENDING_PAYMENT');
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS expenses (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       idempotency_key VARCHAR(100) UNIQUE NOT NULL,
@@ -999,7 +840,7 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       void_reason VARCHAR(300)
     );
     CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses (expense_date) WHERE voided_at IS NULL;
-  `),await E.query(`
+  `),await e.query(`
     CREATE TABLE IF NOT EXISTS backup_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       enabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -1028,4 +869,371 @@ import d from"node:crypto";import{getDbPool as a}from"./client.js";const o=74820
       last_size_bytes BIGINT,
       consecutive_failures INTEGER NOT NULL DEFAULT 0
     );
-  `)}export{U as runMigrations};
+  `),await e.query(`
+    CREATE TABLE IF NOT EXISTS tenants (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      slug VARCHAR(63) NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
+      name VARCHAR(150) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+    );
+    INSERT INTO tenants (slug, name) SELECT 'principal', 'Comercio principal' WHERE NOT EXISTS (SELECT 1 FROM tenants);
+
+    -- Comercio que declar\xF3 la conexi\xF3n (NULL si no declar\xF3 ninguno: no ve nada)
+    CREATE OR REPLACE FUNCTION app_current_tenant() RETURNS uuid LANGUAGE sql STABLE AS $fn$
+      SELECT nullif(current_setting('app.tenant_id', true), '')::uuid
+    $fn$;
+
+    -- Valor por omisi\xF3n de tenant_id. Una sesi\xF3n que nunca declar\xF3 comercio (una versi\xF3n anterior del sistema durante la
+    -- actualizaci\xF3n, o la consola) solo recibe uno si la base tiene exactamente un comercio; si no, el alta falla.
+    CREATE OR REPLACE FUNCTION app_tenant_default() RETURNS uuid LANGUAGE sql STABLE AS $fn$
+      SELECT CASE
+        WHEN current_setting('app.tenant_id', true) IS NULL
+          THEN (SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END FROM tenants)
+        ELSE nullif(current_setting('app.tenant_id', true), '')::uuid
+      END
+    $fn$;
+
+    -- Contadores propios de cada comercio (n\xFAmero de pedido A-1001, A-1002\u2026)
+    CREATE TABLE IF NOT EXISTS tenant_counters (
+      tenant_id UUID NOT NULL DEFAULT app_tenant_default(),
+      name VARCHAR(50) NOT NULL,
+      next_value BIGINT NOT NULL,
+      PRIMARY KEY (tenant_id, name)
+    );
+  `),await e.query(`
+    CREATE TABLE IF NOT EXISTS tenant_domains (
+      domain TEXT PRIMARY KEY CHECK (domain = lower(domain) AND domain ~ '^[a-z0-9.-]+$'),
+      tenant_id UUID NOT NULL UNIQUE REFERENCES tenants(id) ON DELETE CASCADE,
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'CONNECTED')),
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+    );
+    -- Una versi\xF3n anterior (vuelta atr\xE1s) la habr\xEDa tratado como tabla de un comercio y le habr\xEDa puesto el candado:
+    -- se le quita, porque la tienen que poder leer todos los pedidos antes de saber de qu\xE9 comercio son.
+    DROP POLICY IF EXISTS tenant_isolation ON tenant_domains;
+    ALTER TABLE tenant_domains NO FORCE ROW LEVEL SECURITY;
+    ALTER TABLE tenant_domains DISABLE ROW LEVEL SECURITY;
+  `),await e.query(`
+    DO $mt$
+    DECLARE
+      t text;
+      principal uuid;
+    BEGIN
+      SELECT id INTO principal FROM tenants ORDER BY created_at, id LIMIT 1;
+      FOR t IN
+        SELECT tablename FROM pg_tables
+         WHERE schemaname = 'public'
+           AND tablename NOT IN (${U.map(E=>`'${E}'`).join(", ")})
+         ORDER BY tablename
+      LOOP
+        EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS tenant_id UUID', t);
+        EXECUTE format('UPDATE %I SET tenant_id = $1 WHERE tenant_id IS NULL', t) USING principal;
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN tenant_id SET DEFAULT app_tenant_default()', t);
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN tenant_id SET NOT NULL', t);
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = t || '_tenant_fk') THEN
+          EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (tenant_id) REFERENCES tenants(id)', t, t || '_tenant_fk');
+        END IF;
+        EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (tenant_id)', 'idx_' || t || '_tenant', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'tenant_isolation') THEN
+          EXECUTE format(
+            'CREATE POLICY tenant_isolation ON %I USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant())', t);
+        END IF;
+      END LOOP;
+    END
+    $mt$;
+  `),await e.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email ON users (tenant_id, email);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_products_tenant_sku_base ON products (tenant_id, sku_base);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_tenant_sku ON product_variants (tenant_id, sku);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_tenant_barcode ON product_variants (tenant_id, barcode) WHERE barcode IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_tenant_pack_barcode ON product_variants (tenant_id, pack_barcode) WHERE pack_barcode IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_tenant_phone ON customers (tenant_id, phone_number);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_tenant_code ON orders (tenant_id, order_code);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_tenant_idempotency ON payments (tenant_id, idempotency_key);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_webhook_events_tenant_event ON webhook_events (tenant_id, provider, external_event_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_conversations_tenant_chat ON conversations (tenant_id, external_chat_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_conversation_messages_tenant_external ON conversation_messages (tenant_id, external_message_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_product_types_tenant_slug ON product_types (tenant_id, slug);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_attribute_definitions_tenant_slug ON attribute_definitions (tenant_id, slug);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_push_subscriptions_tenant_endpoint ON push_subscriptions (tenant_id, endpoint);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_push_notifications_log_tenant_message ON push_notifications_log (tenant_id, message_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_cash_sessions_tenant_open ON cash_sessions (tenant_id) WHERE closed_at IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_sale_returns_tenant_idempotency ON sale_returns (tenant_id, idempotency_key);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_expenses_tenant_idempotency ON expenses (tenant_id, idempotency_key);
+
+    -- Claves primarias que eran un nombre fijo pasan a ser (comercio, nombre)
+    DO $pk$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'encrypted_secrets_tenant_pkey') THEN
+        ALTER TABLE encrypted_secrets DROP CONSTRAINT IF EXISTS encrypted_secrets_pkey;
+        ALTER TABLE encrypted_secrets ADD CONSTRAINT encrypted_secrets_tenant_pkey PRIMARY KEY (tenant_id, key_name);
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tiktok_conversations_tenant_pkey') THEN
+        ALTER TABLE tiktok_conversations DROP CONSTRAINT IF EXISTS tiktok_conversations_pkey;
+        ALTER TABLE tiktok_conversations ADD CONSTRAINT tiktok_conversations_tenant_pkey PRIMARY KEY (tenant_id, contact_key);
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'backup_settings_tenant_pkey') THEN
+        ALTER TABLE backup_settings DROP CONSTRAINT IF EXISTS backup_settings_pkey;
+        ALTER TABLE backup_settings ADD CONSTRAINT backup_settings_tenant_pkey PRIMARY KEY (tenant_id);
+      END IF;
+    END $pk$;
+
+    -- Compatibilidad con la versi\xF3n anterior: mientras haya UN solo comercio quedan tambi\xE9n las reglas globales de
+    -- antes (mismo nombre que ten\xEDan), as\xED la versi\xF3n anterior puede volver a arrancar sobre esta base si hay que
+    -- revertir una actualizaci\xF3n. Al dar de alta el segundo comercio se quitan solas (disparador sobre tenants).
+    CREATE OR REPLACE FUNCTION mt_legacy_uniques(p_keep boolean) RETURNS void LANGUAGE plpgsql AS $fn$
+    DECLARE
+      r record;
+    BEGIN
+      FOR r IN SELECT * FROM (VALUES
+        ('users', 'users_email_key', '(email)'),
+        ('products', 'products_sku_base_key', '(sku_base)'),
+        ('product_variants', 'product_variants_sku_key', '(sku)'),
+        ('product_variants', 'uq_product_variants_barcode', '(barcode) WHERE barcode IS NOT NULL'),
+        ('product_variants', 'uq_product_variants_pack_barcode', '(pack_barcode) WHERE pack_barcode IS NOT NULL'),
+        ('customers', 'customers_phone_number_key', '(phone_number)'),
+        ('orders', 'orders_order_code_key', '(order_code)'),
+        ('payments', 'payments_idempotency_key_key', '(idempotency_key)'),
+        ('webhook_events', 'uq_provider_event', '(provider, external_event_id)'),
+        ('conversations', 'conversations_external_chat_id_key', '(external_chat_id)'),
+        ('conversation_messages', 'conversation_messages_external_message_id_key', '(external_message_id)'),
+        ('product_types', 'product_types_slug_key', '(slug)'),
+        ('attribute_definitions', 'attribute_definitions_slug_key', '(slug)'),
+        ('push_subscriptions', 'push_subscriptions_endpoint_key', '(endpoint)'),
+        ('push_notifications_log', 'push_notifications_log_message_id_key', '(message_id)'),
+        ('cash_sessions', 'uq_cash_sessions_open', '((true)) WHERE closed_at IS NULL'),
+        ('sale_returns', 'sale_returns_idempotency_key_key', '(idempotency_key)'),
+        ('expenses', 'expenses_idempotency_key_key', '(idempotency_key)'),
+        ('encrypted_secrets', 'encrypted_secrets_legacy_key_name', '(key_name)'),
+        ('tiktok_conversations', 'tiktok_conversations_legacy_contact_key', '(contact_key)'),
+        ('backup_settings', 'backup_settings_legacy_id', '(id)')
+      ) AS v(tbl, idx, def) LOOP
+        IF p_keep THEN
+          IF to_regclass('public.' || r.idx) IS NULL THEN
+            EXECUTE format('CREATE UNIQUE INDEX %I ON %I %s', r.idx, r.tbl, r.def);
+          END IF;
+        ELSIF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = r.idx AND conrelid = to_regclass('public.' || r.tbl)) THEN
+          EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', r.tbl, r.idx);
+        ELSE
+          EXECUTE format('DROP INDEX IF EXISTS %I', r.idx);
+        END IF;
+      END LOOP;
+    END
+    $fn$;
+    SELECT mt_legacy_uniques((SELECT count(*) FROM tenants) <= 1);
+
+    CREATE OR REPLACE FUNCTION mt_tenants_after_insert() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+      SET search_path = public AS $fn$
+    BEGIN
+      IF (SELECT count(*) FROM tenants) > 1 THEN
+        PERFORM mt_legacy_uniques(false);
+      END IF;
+      RETURN NULL;
+    END
+    $fn$;
+    DROP TRIGGER IF EXISTS trg_tenants_legacy_uniques ON tenants;
+    CREATE TRIGGER trg_tenants_legacy_uniques AFTER INSERT ON tenants
+      FOR EACH STATEMENT EXECUTE FUNCTION mt_tenants_after_insert();
+
+    -- El contador de pedidos del comercio principal sigue donde qued\xF3 la secuencia anterior
+    INSERT INTO tenant_counters (tenant_id, name, next_value)
+    SELECT t.id, 'order_code', (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM order_code_seq)
+      FROM tenants t ORDER BY t.created_at, t.id LIMIT 1
+    ON CONFLICT (tenant_id, name) DO UPDATE
+      SET next_value = GREATEST(tenant_counters.next_value, EXCLUDED.next_value)
+      WHERE (SELECT count(*) FROM tenants) = 1;
+  `),await e.query(`
+    CREATE OR REPLACE FUNCTION seed_tenant_catalog(p_tenant uuid) RETURNS void LANGUAGE plpgsql AS $fn$
+    BEGIN
+${R}
+    END
+    $fn$;
+
+    SELECT seed_tenant_catalog(id) FROM tenants;
+  `),await e.query(`
+${p}
+  `),await e.query(`
+${S}
+  `),await e.query(`
+    DO $role$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mayoristas_app') THEN
+        CREATE ROLE mayoristas_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
+      END IF;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE NOTICE 'Sin permiso para crear el rol mayoristas_app: el candado se aplica igual al due\xF1o de las tablas.';
+    END $role$;
+
+    DO $grant$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mayoristas_app') THEN
+        GRANT USAGE ON SCHEMA public TO mayoristas_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mayoristas_app;
+        REVOKE INSERT, UPDATE, DELETE ON tenants, tenant_domains, installation_identity FROM mayoristas_app;
+        -- El control de versiones de la base es solo del arranque (en una base nueva todav\xEDa no existe)
+        IF to_regclass('public.schema_migrations') IS NOT NULL THEN
+          REVOKE ALL ON schema_migrations FROM mayoristas_app;
+        END IF;
+        GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO mayoristas_app;
+        GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO mayoristas_app;
+      END IF;
+    END $grant$;
+  `)}const U=["schema_migrations","installation_identity","tenants","tenant_domains","__mayoristas_test_marker"],R=`
+    -- Atributos est\xE1ndar
+    INSERT INTO attribute_definitions (tenant_id, slug, name, attribute_type, default_options)
+    VALUES 
+      (p_tenant, 'talle-alfabetico', 'Talle Alfab\xE9tico', 'SELECT', '["XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL"]'::jsonb),
+      (p_tenant, 'talle-numerico-indumentaria', 'Talle Num\xE9rico Indumentaria', 'SELECT', '["1", "2", "3", "4", "5", "6", "7", "8"]'::jsonb),
+      (p_tenant, 'talle-jean-arg', 'Talle Jean ARG', 'SELECT', '["34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54", "56", "58", "60"]'::jsonb),
+      (p_tenant, 'contorno-corpino', 'Contorno Corpi\xF1o', 'SELECT', '["85", "90", "95", "100", "105", "110", "115", "120", "125", "130"]'::jsonb),
+      (p_tenant, 'copa-corpino', 'Copa Corpi\xF1o', 'SELECT', '["A", "B", "C", "D", "DD", "E", "F"]'::jsonb),
+      (p_tenant, 'calzado-arg', 'N\xFAmero Calzado ARG', 'SELECT', '["34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"]'::jsonb),
+      (p_tenant, 'medida-blanqueria', 'Medida Blanquer\xEDa', 'SELECT', '["1 Plaza", "1\xBD Plaza", "Twin", "2 Plazas", "2\xBD Plazas", "Queen", "King", "Super King"]'::jsonb),
+      (p_tenant, 'color', 'Color', 'COLOR', '[]'::jsonb),
+      (p_tenant, 'ancho-dtf', 'Ancho Film DTF', 'SELECT', '["30cm", "60cm", "120cm"]'::jsonb),
+      (p_tenant, 'presentacion-tinta', 'Presentaci\xF3n Tinta DTF', 'SELECT', '["100ml", "250ml", "500ml", "1000ml"]'::jsonb)
+    ON CONFLICT (tenant_id, slug) DO NOTHING;
+
+    -- Product Types est\xE1ndar
+    INSERT INTO product_types (tenant_id, slug, name, business_segment, icon, description, sort_order)
+    VALUES
+      (p_tenant, 'remera', 'Remera', 'Hombre/Mujer', 'Shirt', 'Remeras mangas cortas, largas, musculosas', 1),
+      (p_tenant, 'buzo', 'Buzo', 'Hombre/Mujer', 'Layers', 'Buzos hoodie, cuello redondo, canguro', 2),
+      (p_tenant, 'campera', 'Campera', 'Hombre/Mujer', 'Shield', 'Camperas de abrigo, rompevientos, inflables', 3),
+      (p_tenant, 'jean', 'Jean / Pantal\xF3n', 'Hombre/Mujer', 'Tag', 'Jeans denim, pantalones chinos, babuchas', 4),
+      (p_tenant, 'short', 'Short / Bermuda', 'Hombre/Mujer', 'Scissors', 'Shorts deportivos, bermudas de vestir', 5),
+      (p_tenant, 'corpino', 'Corpi\xF1o', 'Lencer\xEDa', 'Heart', 'Corpi\xF1os con aro, bralettes, reductores', 6),
+      (p_tenant, 'bombacha', 'Bombacha / Colaless', 'Lencer\xEDa', 'Sparkles', 'Bombachas vedetinas, colaless, culottes', 7),
+      (p_tenant, 'conjunto-lenceria', 'Conjunto Lencer\xEDa', 'Lencer\xEDa', 'Package', 'Conjuntos armados corpi\xF1o + bombacha', 8),
+      (p_tenant, 'calzado', 'Calzado / Zapatilla', 'Calzado', 'Footprints', 'Zapatillas deportivas, urbanas, zapatos', 9),
+      (p_tenant, 'sabanas', 'S\xE1banas / Blanquer\xEDa', 'Blanquer\xEDa', 'Bed', 'Juegos de s\xE1banas, fundas de almohada', 10),
+      (p_tenant, 'acolchado', 'Acolchado / Edred\xF3n', 'Blanquer\xEDa', 'Wind', 'Acolchados de pluma, sint\xE9ticos, frazadas', 11),
+      (p_tenant, 'toallon', 'Toall\xF3n / Toallas', 'Blanquer\xEDa', 'Smile', 'Juegos de toalla y toall\xF3n hotelero', 12),
+      (p_tenant, 'film-dtf', 'Film DTF', 'Insumos textiles / DTF', 'Film', 'Rollos de film para estampa por transferencia DTF', 13),
+      (p_tenant, 'tinta-dtf', 'Tinta DTF', 'Insumos textiles / DTF', 'Droplet', 'Tintas CMYK y Blanca para DTF', 14),
+      (p_tenant, 'insumo-textil', 'Insumo Textil', 'Insumos textiles / DTF', 'Box', 'Hilos, etiquetas, el\xE1sticos, cierres', 15),
+      (p_tenant, 'accesorio', 'Accesorio / Complemento', 'Accesorios', 'Watch', 'Cinturones, gorras, medias, pa\xF1uelos', 16),
+      (p_tenant, 'personalizado', 'Otro / Personalizado', 'Otro', 'PlusCircle', 'Cualquier producto con atributos a medida', 99)
+    ON CONFLICT (tenant_id, slug) DO NOTHING;
+  
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug IN ('remera', 'buzo', 'campera', 'short') AND ad.slug = 'color'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 2
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug IN ('remera', 'buzo', 'campera', 'short') AND ad.slug = 'talle-alfabetico'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'jean' AND ad.slug = 'color'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 2
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'jean' AND ad.slug = 'talle-jean-arg'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'corpino' AND ad.slug = 'color'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 2
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'corpino' AND ad.slug = 'contorno-corpino'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, false, 3
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'corpino' AND ad.slug = 'copa-corpino'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'calzado' AND ad.slug = 'color'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 2
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'calzado' AND ad.slug = 'calzado-arg'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug IN ('sabanas', 'acolchado') AND ad.slug = 'medida-blanqueria'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'film-dtf' AND ad.slug = 'ancho-dtf'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 1
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'tinta-dtf' AND ad.slug = 'color'
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO product_type_attributes (tenant_id, product_type_id, attribute_definition_id, is_required, sort_order)
+    SELECT p_tenant, pt.id, ad.id, true, 2
+    FROM product_types pt, attribute_definitions ad
+    WHERE pt.tenant_id = p_tenant AND ad.tenant_id = p_tenant AND pt.slug = 'tinta-dtf' AND ad.slug = 'presentacion-tinta'
+    ON CONFLICT DO NOTHING;
+  `,p=`
+    INSERT INTO product_images (tenant_id, product_id, storage_key, url, alt_text, sort_order, is_primary)
+    SELECT p.tenant_id, p.id,
+           elem.url,
+           elem.url,
+           p.name,
+           (elem.ord - 1)::int,
+           (elem.ord = 1)
+    FROM products p,
+         jsonb_array_elements_text(p.images) WITH ORDINALITY AS elem(url, ord)
+    WHERE jsonb_array_length(p.images) > 0
+      AND NOT EXISTS (
+        SELECT 1 FROM product_images pi WHERE pi.product_id = p.id
+      )
+    ON CONFLICT DO NOTHING;
+  `,S=`
+    WITH pending AS (
+      SELECT p.tenant_id, p.id, p.order_id, p.status, p.raw_payload,
+             CASE WHEN p.status IN ('REFUNDED', 'CHARGED_BACK') THEN p.transaction_amount
+                  WHEN p.status = 'PARTIALLY_REFUNDED' THEN LEAST(p.refunded_amount, p.transaction_amount)
+                  ELSE 0 END AS refunded
+        FROM payments p
+       WHERE p.status IN ('REFUNDED', 'PARTIALLY_REFUNDED', 'CHARGED_BACK')
+         AND NOT EXISTS (SELECT 1 FROM payment_refund_events e WHERE e.payment_id = p.id)
+    ),
+    detailed AS (
+      INSERT INTO payment_refund_events (tenant_id, payment_id, order_id, kind, amount, effective_at, date_source, external_refund_id)
+      SELECT pending.tenant_id, pending.id, pending.order_id, 'REFUND', (r->>'amount')::numeric(12, 2), (r->>'date_created')::timestamptz, 'PROVEEDOR', LEFT(r->>'id', 64)
+        FROM pending, jsonb_array_elements(CASE WHEN jsonb_typeof(pending.raw_payload->'refunds') = 'array' THEN pending.raw_payload->'refunds' ELSE '[]'::jsonb END) AS r
+       WHERE pending.status <> 'CHARGED_BACK'
+         AND r->>'id' IS NOT NULL
+         AND (r->>'amount') ~ '^[0-9]+([.][0-9]+)?$' AND (r->>'amount')::numeric > 0
+         AND (r->>'date_created') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+      RETURNING payment_id, amount
+    ),
+    covered AS (SELECT payment_id, SUM(amount) AS total FROM detailed GROUP BY payment_id)
+    INSERT INTO payment_refund_events (tenant_id, payment_id, order_id, kind, amount, effective_at, date_source)
+    SELECT pending.tenant_id, pending.id, pending.order_id, CASE WHEN pending.status = 'CHARGED_BACK' THEN 'CHARGEBACK' ELSE 'REFUND' END,
+           pending.refunded - COALESCE(covered.total, 0), NULL, 'DESCONOCIDA'
+      FROM pending LEFT JOIN covered ON covered.payment_id = pending.id
+     WHERE pending.refunded - COALESCE(covered.total, 0) > 0.005;
+  `;export{U as SYSTEM_TABLES,l as runMigrations};
